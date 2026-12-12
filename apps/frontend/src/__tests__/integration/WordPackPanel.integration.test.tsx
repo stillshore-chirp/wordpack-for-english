@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { App } from '../../App';
@@ -53,22 +53,29 @@ describeIfIntegration('WordPackPanel integration (real backend)', () => {
   });
 
   it(
-    'POST /api/word/pack の結果が画面に反映される',
+    '辞書を読み込み、生成キューから作成した単語の概要を開ける',
     async () => {
       renderApp();
 
       const lemmaInput = await screen.findByLabelText('見出し語', {}, { timeout: INTEGRATION_TIMEOUT_MS });
-      const generateButton = await screen.findByRole('button', { name: '生成' }, { timeout: INTEGRATION_TIMEOUT_MS });
+      const generateButton = await screen.findByRole('button', { name: '作成を開始' }, { timeout: INTEGRATION_TIMEOUT_MS });
       const lemma = generateUniqueLemma();
 
       await userEvent.clear(lemmaInput);
       await userEvent.type(lemmaInput, lemma);
       await userEvent.click(generateButton);
 
-      const status = await screen.findByRole('status', {}, { timeout: INTEGRATION_TIMEOUT_MS });
-      expect(status).toHaveTextContent('WordPack を生成しました');
-      expect(await screen.findByRole('heading', { name: '概要' }, { timeout: INTEGRATION_TIMEOUT_MS })).toBeInTheDocument();
-      expect(screen.getAllByText(lemma, { exact: false }).length).toBeGreaterThan(0);
+      await screen.findByText('WordPack を生成しました', {}, { timeout: INTEGRATION_TIMEOUT_MS });
+      const queue = screen.getByRole('region', { name: '生成キュー' });
+      const open = await within(queue).findByRole('button', {
+        name: `${lemma} の生成結果プレビューを開く`,
+      }, { timeout: INTEGRATION_TIMEOUT_MS });
+      await userEvent.click(open);
+      const preview = await screen.findByRole('dialog', { name: `WordPack プレビュー: ${lemma}` });
+      expect(await within(preview).findByRole('heading', { name: '概要' }, {
+        timeout: INTEGRATION_TIMEOUT_MS,
+      })).toBeInTheDocument();
+      expect(preview).toHaveTextContent(lemma);
     },
     INTEGRATION_TIMEOUT_MS,
   );

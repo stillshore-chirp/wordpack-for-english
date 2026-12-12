@@ -1,14 +1,14 @@
 # フロントエンド統合テスト（実バックエンド接続）
 
 ## 目的
-- フロントエンドから実HTTPで `/api/word/pack` を叩き、画面が更新されるまでを検証する。
+- 辞書画面を読み込み、「作成を開始」から実 HTTP で単語を生成した後、生成キューから該当するプレビューを開いて概要を確認する。
 - MSW モックでは検知できない「バックエンド起動・実データ連携」の回帰を早期に捕捉する。
 
 ## 前提（バックエンド起動）
 1. Firestore エミュレータを起動する（例: `make firestore-emulator`）。
 2. バックエンドをローカル起動する（例: `DISABLE_SESSION_AUTH=true python -m uvicorn backend.main:app --app-dir apps/backend`）。
-   - `DISABLE_SESSION_AUTH=true` は認証を無効化し、テストで `POST /api/word/pack` を通すために必要です。
-   - 生成処理には LLM を利用するため、`.env` に `OPENAI_API_KEY` を設定してください。
+   - `DISABLE_SESSION_AUTH=true` はループバックで起動した隔離テスト専用です。認証・認可は別途バックエンドの契約テストで確認してください。
+   - 外部サービスを使わずに検証するには `LLM_PROVIDER=local` と `EMBEDDING_PROVIDER=local` を設定します。
    - Firestore への書き込みに必要な `FIRESTORE_PROJECT_ID` / `FIRESTORE_EMULATOR_HOST` を `.env` または環境変数で設定してください。
 
 ## テスト実行
