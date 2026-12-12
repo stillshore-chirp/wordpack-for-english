@@ -1,21 +1,26 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useAuth } from '../AuthContext';
-import { LexiconPage } from '../pages/LexiconPage';
-import { WordPackDetailPage } from '../pages/WordPackDetailPage';
-import { ReaderPage } from '../pages/ReaderPage';
-import { ExamplesPage } from '../pages/ExamplesPage';
-import { ExplorePage } from '../pages/ExplorePage';
-import { QuizPage } from '../pages/QuizPage';
-import { ShelvesPage } from '../pages/ShelvesPage';
-import { SettingsPage } from '../pages/SettingsPage';
+import { lazyPage, PageLoading } from './lazyPage';
 import { BottomNav } from './BottomNav';
 import { Header } from './Header';
 import { bindAppKeyboardShortcuts } from './keyboardShortcuts';
 import { MAIN_HEADING_TEXT, MAIN_MAX_WIDTH, type NavigationItem } from './navigation';
 import { parseAppRoute, routeToPath, type AppRouteState } from './routes';
 import { Sidebar } from './Sidebar';
+// 生成キューなどに共通のスタイルを含む。遷移順にかかわらず従来の適用順を保つ。
+import '../pages/LexiconPage/lexicon.css';
+import '../pages/QuizPage/QuizPage.css';
 import './styles/app-shell.css';
+
+const LexiconPage = lazyPage(() => import('../pages/LexiconPage').then((page) => page.LexiconPage));
+const WordPackDetailPage = lazyPage(() => import('../pages/WordPackDetailPage').then((page) => page.WordPackDetailPage));
+const ReaderPage = lazyPage(() => import('../pages/ReaderPage').then((page) => page.ReaderPage));
+const ExamplesPage = lazyPage(() => import('../pages/ExamplesPage').then((page) => page.ExamplesPage));
+const ExplorePage = lazyPage(() => import('../pages/ExplorePage').then((page) => page.ExplorePage));
+const QuizPage = lazyPage(() => import('../pages/QuizPage').then((page) => page.QuizPage));
+const ShelvesPage = lazyPage(() => import('../pages/ShelvesPage').then((page) => page.ShelvesPage));
+const SettingsPage = lazyPage(() => import('../pages/SettingsPage').then((page) => page.SettingsPage));
 
 type ShellStyle = React.CSSProperties & { '--main-max-width': string };
 
@@ -193,26 +198,28 @@ export const AppShell: React.FC = () => {
               sidebarToggleRef={sidebarToggleRef}
             />
             <section aria-label="アプリのメインコンテンツ" className="dictionary-content">
-              {route.key === 'lexicon' && (
-                <LexiconPage
-                  focusRef={focusRef}
-                  selectedWordPackId={selectedWordPackId}
-                  onWordPackGenerated={(wordPackId) => setSelectedWordPackId(wordPackId)}
-                />
-              )}
-              {route.key === 'wordpackDetail' && route.wordPackId ? (
-                <WordPackDetailPage
-                  focusRef={focusRef}
-                  wordPackId={route.wordPackId}
-                  onBackToLexicon={() => navigate({ key: 'lexicon' })}
-                />
-              ) : null}
-              {route.key === 'reader' && <ReaderPage />}
-              {route.key === 'examples' && <ExamplesPage />}
-              {route.key === 'explore' && <ExplorePage />}
-              {route.key === 'shelves' && <ShelvesPage />}
-              {route.key === 'quiz' && <QuizPage />}
-              {route.key === 'settings' && <SettingsPage focusRef={focusRef} />}
+              <React.Suspense key={route.key} fallback={<PageLoading />}>
+                {route.key === 'lexicon' && (
+                  <LexiconPage
+                    focusRef={focusRef}
+                    selectedWordPackId={selectedWordPackId}
+                    onWordPackGenerated={(wordPackId) => setSelectedWordPackId(wordPackId)}
+                  />
+                )}
+                {route.key === 'wordpackDetail' && route.wordPackId ? (
+                  <WordPackDetailPage
+                    focusRef={focusRef}
+                    wordPackId={route.wordPackId}
+                    onBackToLexicon={() => navigate({ key: 'lexicon' })}
+                  />
+                ) : null}
+                {route.key === 'reader' && <ReaderPage />}
+                {route.key === 'examples' && <ExamplesPage />}
+                {route.key === 'explore' && <ExplorePage />}
+                {route.key === 'shelves' && <ShelvesPage />}
+                {route.key === 'quiz' && <QuizPage />}
+                {route.key === 'settings' && <SettingsPage focusRef={focusRef} />}
+              </React.Suspense>
             </section>
             <footer className="app-footer">
               <small>WordPack personal lexicon</small>
