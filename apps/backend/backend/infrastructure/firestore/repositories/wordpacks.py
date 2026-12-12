@@ -43,6 +43,22 @@ class FirestoreWordPackRepository(FirestoreBaseRepository):
             "created_at", direction=firestore.Query.DESCENDING
         )
 
+    def _word_pack_list_query(self) -> firestore.Query:
+        """一覧には本文や所有者情報を転送しない。所有者・公開範囲は where で絞る。"""
+
+        return self._ordered_word_pack_query().select(
+            [
+                "lemma_label",
+                "sense_title",
+                "created_at",
+                "updated_at",
+                "examples_category_counts",
+                "checked_only_count",
+                "learned_count",
+                "metadata.guest_public",
+            ]
+        )
+
     def _fetch_word_pack_snapshots(
         self, limit: int, offset: int
     ) -> list[firestore.DocumentSnapshot]:
@@ -52,7 +68,7 @@ class FirestoreWordPackRepository(FirestoreBaseRepository):
         normalized_offset = max(0, int(offset))
         if normalized_limit == 0:
             return []
-        query = self._ordered_word_pack_query()
+        query = self._word_pack_list_query()
         if normalized_offset:
             query = query.offset(normalized_offset)
         query = query.limit(normalized_limit)
@@ -227,13 +243,13 @@ class FirestoreWordPackRepository(FirestoreBaseRepository):
     ) -> list[tuple[str, str, str, str, str, bool, Mapping[str, int], int, int, bool]]:
         return [
             self._word_pack_list_item_with_flags(doc)
-            for doc in self._ordered_word_pack_query().stream()
+            for doc in self._word_pack_list_query().stream()
         ]
 
     def list_owned_word_packs_with_flags(
         self, owner_user_id: str, limit: int = 50, offset: int = 0
     ) -> list[tuple[str, str, str, str, str, bool, Mapping[str, int], int, int, bool]]:
-        query = self._ordered_word_pack_query().where("metadata.owner_user_id", "==", owner_user_id)
+        query = self._word_pack_list_query().where("metadata.owner_user_id", "==", owner_user_id)
         if offset:
             query = query.offset(max(0, int(offset)))
         query = query.limit(max(0, int(limit)))
@@ -242,7 +258,7 @@ class FirestoreWordPackRepository(FirestoreBaseRepository):
     def list_all_owned_word_packs_with_flags(
         self, owner_user_id: str
     ) -> list[tuple[str, str, str, str, str, bool, Mapping[str, int], int, int, bool]]:
-        query = self._ordered_word_pack_query().where(
+        query = self._word_pack_list_query().where(
             "metadata.owner_user_id", "==", owner_user_id
         )
         return [self._word_pack_list_item_with_flags(doc) for doc in query.stream()]
@@ -274,7 +290,7 @@ class FirestoreWordPackRepository(FirestoreBaseRepository):
     def list_public_word_packs_with_flags(
         self, limit: int = 50, offset: int = 0
     ) -> list[tuple[str, str, str, str, str, bool, Mapping[str, int], int, int, bool]]:
-        query = self._ordered_word_pack_query().where("metadata.guest_public", "==", True)
+        query = self._word_pack_list_query().where("metadata.guest_public", "==", True)
         if offset:
             query = query.offset(max(0, int(offset)))
         query = query.limit(max(0, int(limit)))
@@ -283,7 +299,7 @@ class FirestoreWordPackRepository(FirestoreBaseRepository):
     def list_all_public_word_packs_with_flags(
         self,
     ) -> list[tuple[str, str, str, str, str, bool, Mapping[str, int], int, int, bool]]:
-        query = self._ordered_word_pack_query().where(
+        query = self._word_pack_list_query().where(
             "metadata.guest_public", "==", True
         )
         return [self._word_pack_list_item_with_flags(doc) for doc in query.stream()]

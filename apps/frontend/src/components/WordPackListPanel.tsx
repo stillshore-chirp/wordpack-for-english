@@ -742,9 +742,8 @@ export const WordPackListPanel: React.FC = () => {
       if (event.key !== 'Escape') return;
       event.preventDefault();
       setActionMenuOpenId(null);
-      window.requestAnimationFrame(() => {
-        document.getElementById(`wp-action-trigger-${openId}`)?.focus();
-      });
+      // 起点は常に描画済み。次のフレームまで待つと、その間の Tab 移動を巻き戻してしまう。
+      document.getElementById(`wp-action-trigger-${openId}`)?.focus();
     };
     const closeOnOutsidePointer = (event: PointerEvent) => {
       const target = event.target;

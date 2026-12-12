@@ -65,7 +65,6 @@ import {
   type SentenceSegment,
 } from '../../lib/sentenceAlignment';
 import { APP_EVENTS, dispatchAppEvent } from '../../shared/events/appEvents';
-import './QuizPage.css';
 
 type Answers = Record<string, QuizChoiceId | null>;
 

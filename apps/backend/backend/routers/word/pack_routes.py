@@ -90,7 +90,7 @@ async def create_empty_word_pack(
     summary="保存済みWordPack一覧を取得",
     response_description="保存済みWordPackの一覧を返します",
 )
-async def list_word_packs(
+def list_word_packs(
     request: Request,
     limit: int = Query(default=50, ge=1, le=200, description="取得件数上限"),
     offset: int = Query(default=0, ge=0, description="オフセット"),
@@ -115,7 +115,10 @@ async def list_word_packs(
         description="昇順または降順",
     ),
 ) -> WordPackListResponse:
-    """認可範囲全体へ条件を適用してから保存済みWordPackをページ分割する。"""
+    """認可範囲内で検索してからページ分割する。
+
+    Firestore の同期読み取り中にイベントループを塞がないよう、同期ルートで実行する。
+    """
 
     repository = get_store()
     principal = principal_from_request(request)

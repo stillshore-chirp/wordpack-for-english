@@ -329,6 +329,7 @@ def test_protected_endpoint_requires_cookie(test_client: TestClient) -> None:
     test_client.cookies.clear()
     resp = test_client.get("/api/word/")
     assert resp.status_code == 401
+    assert test_client.get("/api/word/packs?limit=50").status_code == 401
 
 
 def test_http_session_cookie_visible_for_document_cookie(
