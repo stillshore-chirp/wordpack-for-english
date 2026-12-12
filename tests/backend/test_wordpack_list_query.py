@@ -189,3 +189,29 @@ def test_query_uses_id_as_a_stable_tie_breaker_in_both_directions() -> None:
 
     assert [row[0] for row in ascending.rows] == ["wp:001", "wp:002", "wp:003"]
     assert [row[0] for row in descending.rows] == ["wp:001", "wp:002", "wp:003"]
+
+
+def test_recent_rows_break_ties_across_full_scope_without_changing_input() -> None:
+    rows = [_row(index, public=index % 2 == 0) for index in (4, 3, 1, 5, 2)]
+    original = rows.copy()
+    result = query_word_pack_rows(
+        rows, limit=1, offset=1, visibility="public", sort_key="updated_at",
+    )
+    assert [row[0] for row in result.rows] == ["wp:004"]
+    assert [row[0] for row in result.recent_rows] == ["wp:001", "wp:002", "wp:003"]
+    assert rows == original
+
+
+def test_negative_counts_do_not_cancel_generated_examples_or_change_facets() -> None:
+    generated = _row(1, public=False)
+    generated = (*generated[:6], {"Dev": -2, "Common": 1}, *generated[7:])
+    empty = _row(2, public=True, generated=False)
+    result = query_word_pack_rows(
+        [generated, empty], limit=10, offset=0, generation="not_generated",
+        visibility="private", sort_key="total_examples",
+    )
+    assert result.rows == []
+    assert result.facet_counts.public == 1
+    assert result.facet_counts.private == 0
+    assert result.facet_counts.generated == 1
+    assert result.facet_counts.not_generated == 0

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from heapq import nlargest
+from operator import itemgetter
 from typing import Literal
 
 from ...domain.wordpack.repositories import WordPackListFlagsTuple
@@ -41,37 +43,14 @@ def _matches_search(
     search: str,
     search_mode: WordPackSearchMode,
 ) -> bool:
-    query = search.strip().casefold()
-    if not query:
+    if not search:
         return True
     lemma = row[1].casefold()
     if search_mode == "prefix":
-        return lemma.startswith(query)
+        return lemma.startswith(search)
     if search_mode == "suffix":
-        return lemma.endswith(query)
-    return query in lemma
-
-
-def _matches_visibility(
-    row: WordPackListFlagsTuple,
-    visibility: WordPackVisibilityFilter,
-) -> bool:
-    if visibility == "public":
-        return row[9]
-    if visibility == "private":
-        return not row[9]
-    return True
-
-
-def _matches_generation(
-    row: WordPackListFlagsTuple,
-    generation: WordPackGenerationFilter,
-) -> bool:
-    if generation == "generated":
-        return _total_examples(row) > 0
-    if generation == "not_generated":
-        return _total_examples(row) == 0
-    return True
+        return lemma.endswith(search)
+    return search in lemma
 
 
 def _sort_rows(
@@ -80,8 +59,6 @@ def _sort_rows(
     sort_key: WordPackSortKey,
     sort_order: WordPackSortOrder,
 ) -> list[WordPackListFlagsTuple]:
-    # ID を先に安定順へ揃えることで、同じ日時・lemma・例文数でもページ境界が揺れない。
-    stable_rows = sorted(rows, key=lambda row: (row[0].casefold(), row[0]))
     if sort_key == "lemma":
         key = lambda row: row[1].casefold()
     elif sort_key == "total_examples":
@@ -90,7 +67,7 @@ def _sort_rows(
         key = lambda row: row[3]
     else:
         key = lambda row: row[4]
-    return sorted(stable_rows, key=key, reverse=sort_order == "desc")
+    return sorted(rows, key=key, reverse=sort_order == "desc")
 
 
 def query_word_pack_rows(
@@ -107,23 +84,34 @@ def query_word_pack_rows(
 ) -> WordPackListQueryResult:
     """Apply all list conditions before slicing the requested page."""
 
-    search_rows = [
-        row
-        for row in rows
-        if _matches_search(row, search=search, search_mode=search_mode)
-    ]
-    visibility_facet_rows = [
-        row for row in search_rows if _matches_generation(row, generation)
-    ]
-    generation_facet_rows = [
-        row for row in search_rows if _matches_visibility(row, visibility)
-    ]
-    filtered_rows = [
-        row
-        for row in search_rows
-        if _matches_visibility(row, visibility)
-        and _matches_generation(row, generation)
-    ]
+    # 同順位の ID 順はページと最近の 3 件で共有し、検索で除外した行も最近の候補に残す。
+    stable_rows = sorted(rows, key=lambda row: (row[0].casefold(), row[0]))
+    recent_rows = nlargest(3, stable_rows, key=itemgetter(4))
+    normalized_search = search.strip().casefold()
+    filtered_rows: list[WordPackListFlagsTuple] = []
+    public = private = generated = not_generated = 0
+    for row in stable_rows:
+        if not _matches_search(row, search=normalized_search, search_mode=search_mode):
+            continue
+        is_public = row[9]
+        is_generated = any(count > 0 for count in row[6].values())
+        matches_visibility = visibility == "all" or is_public == (visibility == "public")
+        matches_generation = generation == "all" or is_generated == (generation == "generated")
+
+        # 各候補件数には、自分以外の絞り込み条件だけを適用する。
+        if matches_generation:
+            if is_public:
+                public += 1
+            else:
+                private += 1
+        if matches_visibility:
+            if is_generated:
+                generated += 1
+            else:
+                not_generated += 1
+        if matches_visibility and matches_generation:
+            filtered_rows.append(row)
+
     ordered_rows = _sort_rows(
         filtered_rows,
         sort_key=sort_key,
@@ -137,21 +125,13 @@ def query_word_pack_rows(
 
     return WordPackListQueryResult(
         rows=page_rows,
-        recent_rows=_sort_rows(
-            rows,
-            sort_key="updated_at",
-            sort_order="desc",
-        )[:3],
+        recent_rows=recent_rows,
         total=len(rows),
         filtered_total=len(filtered_rows),
         facet_counts=WordPackFacetCounts(
-            public=sum(1 for row in visibility_facet_rows if row[9]),
-            private=sum(1 for row in visibility_facet_rows if not row[9]),
-            generated=sum(
-                1 for row in generation_facet_rows if _total_examples(row) > 0
-            ),
-            not_generated=sum(
-                1 for row in generation_facet_rows if _total_examples(row) == 0
-            ),
+            public=public,
+            private=private,
+            generated=generated,
+            not_generated=not_generated,
         ),
     )
