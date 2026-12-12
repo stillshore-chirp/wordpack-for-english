@@ -286,6 +286,8 @@ test.describe('ゲストモード', () => {
     await page.getByRole('button', { name: 'ゲスト閲覧モード' }).click();
     await expect(page.getByLabel('アプリ内共通メニュー')).toBeVisible();
     await expect(page.getByRole('button', { name: 'ログアウト' })).toBeVisible();
+    // メニューは本文より先に表示される。読み込み表示の差し替えでスクロール位置が変わらないようにする。
+    await expect(page.getByTestId('wp-card')).toContainText('guest');
 
     await page.evaluate(() => {
       const content = document.querySelector<HTMLElement>('.dictionary-content');
