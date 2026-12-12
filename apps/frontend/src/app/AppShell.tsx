@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useAuth } from '../AuthContext';
+import { LexiconPage } from '../pages/LexiconPage';
 import { lazyPage, PageLoading } from './lazyPage';
 import { BottomNav } from './BottomNav';
 import { Header } from './Header';
@@ -8,12 +9,11 @@ import { bindAppKeyboardShortcuts } from './keyboardShortcuts';
 import { MAIN_HEADING_TEXT, MAIN_MAX_WIDTH, type NavigationItem } from './navigation';
 import { parseAppRoute, routeToPath, type AppRouteState } from './routes';
 import { Sidebar } from './Sidebar';
-// 生成キューなどに共通のスタイルを含む。遷移順にかかわらず従来の適用順を保つ。
-import '../pages/LexiconPage/lexicon.css';
+// 画面の読み込み順でスタイルの優先順位を変えない。
 import '../pages/QuizPage/QuizPage.css';
 import './styles/app-shell.css';
 
-const LexiconPage = lazyPage(() => import('../pages/LexiconPage').then((page) => page.LexiconPage));
+// 最初に開く辞書は認証後の追加通信を避け、ほかの画面だけを選択時に読み込む。
 const WordPackDetailPage = lazyPage(() => import('../pages/WordPackDetailPage').then((page) => page.WordPackDetailPage));
 const ReaderPage = lazyPage(() => import('../pages/ReaderPage').then((page) => page.ReaderPage));
 const ExamplesPage = lazyPage(() => import('../pages/ExamplesPage').then((page) => page.ExamplesPage));

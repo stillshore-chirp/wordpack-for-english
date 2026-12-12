@@ -7,6 +7,7 @@ import {
   WORDPACK_SEARCH_MAX_LENGTH_MESSAGE,
 } from '../../features/wordpack/types';
 import { Button } from '../../shared/ui';
+import './lexicon.css';
 
 interface LexiconPageProps {
   focusRef: React.RefObject<HTMLElement>;
