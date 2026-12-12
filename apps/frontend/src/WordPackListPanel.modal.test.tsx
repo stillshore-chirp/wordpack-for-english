@@ -1,4 +1,4 @@
-import { render, screen, act, waitFor, within } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { vi } from 'vitest';
@@ -383,9 +383,10 @@ describe('WordPackListPanel modal preview', () => {
     await user.keyboard('x');
     expect(openItem).toHaveFocus();
 
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('menu', { name: 'alpha の操作メニュー' })).not.toBeInTheDocument());
-    await waitFor(() => expect(trigger).toHaveFocus());
+    // 次のフレームで別の操作が始まる前にフォーカスが復帰していること。
+    fireEvent.keyDown(openItem, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: 'alpha の操作メニュー' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
   it('メニュー外への操作で閉じた後、カード/リスト表示で再び開閉できる', async () => {
