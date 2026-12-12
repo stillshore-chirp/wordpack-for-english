@@ -140,6 +140,7 @@ class FakeQuery:
         limit: int | None = None,
         offset: int = 0,
         start_after_id: str | None = None,
+        projection: tuple[str, ...] | None = None,
     ) -> None:
         self._collection = collection
         self._orderings: list[tuple[str, bool]] = list(orderings or [])
@@ -147,12 +148,14 @@ class FakeQuery:
         self._limit: int | None = limit
         self._offset = offset
         self._start_after_id = start_after_id
+        self._projection = projection
 
     def _clone(self, **kwargs: Any) -> "FakeQuery":
         """Return a shallow copy with updated attributes."""
 
         params = {
             "collection": self._collection,
+            "projection": self._projection,
             "orderings": kwargs.pop("orderings", self._orderings),
             "filters": kwargs.pop("filters", self._filters),
             "limit": kwargs.pop("limit", self._limit),
@@ -180,6 +183,27 @@ class FakeQuery:
 
     def start_after(self, snapshot: FakeDocumentSnapshot) -> "FakeQuery":
         return self._clone(start_after_id=snapshot.id)
+
+    def select(self, field_paths: list[str]) -> "FakeQuery":
+        return self._clone(projection=tuple(field_paths))
+
+    def _project(self, snapshot: FakeDocumentSnapshot) -> FakeDocumentSnapshot:
+        if self._projection is None:
+            return snapshot
+        data = snapshot.to_dict() or {}
+        projected: dict[str, Any] = {}
+        for path in self._projection:
+            source, target = data, projected
+            *parents, field = path.split(".")
+            for parent in parents:
+                if not isinstance(source.get(parent), dict):
+                    break
+                source = source[parent]
+                target = target.setdefault(parent, {})
+            else:
+                if field in source:
+                    target[field] = source[field]
+        return FakeDocumentSnapshot(snapshot._collection, snapshot.id, projected, snapshot._client)
 
     def _matching_snapshots(self) -> list[FakeDocumentSnapshot]:
         docs = self._collection._all_snapshots()
@@ -209,7 +233,7 @@ class FakeQuery:
         results = self._matching_snapshots()
         self._collection._record_query(self._filters, len(results), self._limit)
         for snapshot in results:
-            yield snapshot
+            yield self._project(snapshot)
 
     def count(self, alias: str | None = None) -> "FakeAggregationQuery":
         self._collection._count_calls += 1

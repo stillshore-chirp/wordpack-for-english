@@ -495,6 +495,51 @@ def test_list_word_packs_paginates_via_firestore_query(
     assert [row[1] for row in flagged_page] == ["Beta"]
 
 
+def test_word_pack_lists_project_fields_after_filtering(
+    firestore_store: AppFirestoreStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    packs = firestore_store.wordpacks
+    for owner, public in [("first", True), ("second", False)]:
+        packs._word_packs.document(owner).set(
+            {
+                "lemma_label": owner,
+                "sense_title": "Sample",
+                "created_at": "2026-01-01",
+                "updated_at": "2026-01-02",
+                "examples_category_counts": {"Dev": 2},
+                "checked_only_count": 4,
+                "learned_count": 3,
+                "metadata": {"owner_user_id": owner, "guest_public": public},
+                "data_core": "unused",
+                "lemma_llm_params": {"unused": True},
+            }
+        )
+    snapshots = []
+    original = FakeQuery.stream
+
+    def capture(query):
+        for doc in original(query):
+            snapshots.append(doc.to_dict())
+            yield doc
+
+    monkeypatch.setattr(FakeQuery, "stream", capture)
+    owned = packs.list_all_owned_word_packs_with_flags("second")
+    public = packs.list_all_public_word_packs_with_flags()
+    assert [row[0] for row in owned] == ["second"]
+    assert [row[0] for row in public] == ["first"]
+    assert owned[0][1:6] == ("second", "Sample", "2026-01-01", "2026-01-02", False)
+    assert owned[0][6]["Dev"] == 2
+    assert owned[0][7:] == (4, 3, False)
+    assert public[0][-1] is True
+    assert packs.list_owned_word_packs_with_flags("second") == owned
+    assert packs.list_public_word_packs_with_flags() == public
+    assert packs.list_all_word_packs_with_flags() == packs.list_word_packs_with_flags()
+    assert len(snapshots) == 8
+    for data in snapshots:
+        assert "data_core" not in data and "lemma_llm_params" not in data
+        assert set(data["metadata"]) == {"guest_public"}
+
+
 def test_count_word_packs_uses_server_side_aggregation(
     firestore_store: AppFirestoreStore,
 ) -> None:

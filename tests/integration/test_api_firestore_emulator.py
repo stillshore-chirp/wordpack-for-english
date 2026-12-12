@@ -137,6 +137,19 @@ def test_word_pack_create_persists_to_firestore_emulator(
     assert read_payload.get("lemma") == "integration"
     assert read_payload.get("sense_title")
 
+    # 実 SDK の入れ子の select と、返却しない所有者フィールドでの絞り込みを併せて検証。
+    packs = store.wordpacks
+    owner_rows = packs.list_all_owned_word_packs_with_flags("test-user")
+    assert any(row[0] == word_pack_id and not row[-1] for row in owner_rows)
+    assert all(
+        row[0] != word_pack_id
+        for row in packs.list_all_owned_word_packs_with_flags("another-user")
+    )
+    assert all(row[0] != word_pack_id for row in packs.list_all_public_word_packs_with_flags())
+    packs._word_packs.document(word_pack_id).update({"metadata.guest_public": True})
+    public_rows = packs.list_all_public_word_packs_with_flags()
+    assert any(row[0] == word_pack_id and row[-1] for row in public_rows)
+
 
 def _raise_connection_refused(*_args: object, **_kwargs: object) -> Any:
     raise urllib.error.URLError(ConnectionRefusedError("connection refused"))
