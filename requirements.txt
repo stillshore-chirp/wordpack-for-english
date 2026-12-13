@@ -15,7 +15,7 @@ langgraph
 chromadb
 cmudict
 g2p_en
-openai>=3.14.1
+openai>=3.66.0
 sentry-sdk
 # v4 observation API（start_as_current_observation）へ移行済み
 langfuse>=4.14.5,<5
